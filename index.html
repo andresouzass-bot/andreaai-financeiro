@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AndréAI">
+<meta name="theme-color" content="#00b4d8">
+<meta name="description" content="Controle financeiro pessoal com lançamentos de entradas e saídas diárias">
+<title>AndréAI — Controle Financeiro</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.svg">
+<link rel="icon" href="icon-192.svg">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d14;
+    --surface: #111827;
+    --surface2: #1a2236;
+    --border: #1e2d45;
+    --accent: #e63946;
+    --accent2: #ff6b6b;
+    --blue: #00b4d8;
+    --green: #06d6a0;
+    --yellow: #ffd166;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Exo 2', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    padding-bottom: calc(70px + var(--safe-bottom));
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,180,216,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,180,216,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+  .container { max-width: 900px; margin: 0 auto; padding: 0 14px; position: relative; z-index: 1; }
+
+  /* ── INSTALL BANNER ── */
+  #installBanner {
+    display: none;
+    position: fixed; bottom: 70px; left: 12px; right: 12px; z-index: 200;
+    background: var(--surface2); border: 1px solid var(--blue);
+    border-radius: 12px; padding: 14px 16px;
+    box-shadow: 0 8px 32px rgba(0,180,216,0.15);
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+  .banner-inner { display: flex; align-items: center; gap: 12px; }
+  .banner-icon { font-size: 2rem; }
+  .banner-text { flex: 1; }
+  .banner-text strong { font-family: 'Rajdhani', sans-serif; font-size: 1rem; color: var(--blue); letter-spacing: 1px; display: block; }
+  .banner-text span { font-size: 0.78rem; color: var(--text3); }
+  .banner-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .btn-install { background: var(--blue); color: #0a0d14; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 0.85rem; padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; letter-spacing: 1px; }
+  .btn-dismiss { background: transparent; color: var(--text3); font-size: 0.8rem; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 14px 0;
+    padding-top: calc(14px + var(--safe-top));
+    background: rgba(10,13,20,0.96);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-family: 'Rajdhani', sans-serif; font-size: 1.4rem; font-weight: 700; letter-spacing: 2px; line-height: 1; }
+  .logo .l1 { color: var(--blue); }
+  .logo .l2 { color: #fff; }
+  .logo-sub { font-size: 0.6rem; color: var(--text3); letter-spacing: 3px; text-transform: uppercase; margin-top: 2px; }
+  .header-right { text-align: right; }
+  .month-display { font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; letter-spacing: 2px; color: var(--blue); text-transform: uppercase; }
+  .online-badge { font-size: 0.6rem; color: var(--green); letter-spacing: 1px; margin-top: 2px; }
+
+  /* ── TABS NAV BOTTOM ── */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 150;
+    background: rgba(17,24,39,0.97);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding-bottom: var(--safe-bottom);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .nav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    gap: 3px; padding: 10px 4px;
+    background: none; border: none; cursor: pointer;
+    color: var(--text3); font-family: 'Exo 2', sans-serif;
+    font-size: 0.62rem; letter-spacing: 1px; text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-btn .nav-icon { font-size: 1.3rem; }
+  .nav-btn.active { color: var(--blue); }
+  .nav-btn.active .nav-icon { filter: drop-shadow(0 0 4px var(--blue)); }
+
+  /* ── PAGES ── */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── CARDS ── */
+  .summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 18px 0; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 14px;
+    position: relative; overflow: hidden;
+  }
+  .card::before { content:''; position:absolute; top:0;left:0;right:0; height:2px; }
+  .card.receitas::before { background: var(--green); }
+  .card.despesas::before { background: var(--accent); }
+  .card.saldo::before { background: var(--blue); }
+  .card-label { font-size: 0.6rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text3); margin-bottom: 6px; }
+  .card-value { font-family: 'Rajdhani', sans-serif; font-size: 1.4rem; font-weight: 700; }
+  .card.receitas .card-value { color: var(--green); }
+  .card.despesas .card-value { color: var(--accent); }
+  .card.saldo .card-value { color: var(--blue); }
+  .progress { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+
+  /* ── SECTION ── */
+  .section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 16px; margin-bottom: 16px;
+  }
+  .section-title {
+    font-family: 'Rajdhani', sans-serif; font-size: 0.95rem;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: var(--blue); margin-bottom: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+
+  /* ── FORM LANÇAMENTO ── */
+  .tipo-group { display: flex; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 14px; }
+  .tipo-btn {
+    flex: 1; padding: 12px; font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem; letter-spacing: 1px; font-weight: 600;
+    background: var(--surface2); color: var(--text3);
+    border: none; cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+  }
+  .tipo-btn.active-entrada { background: rgba(6,214,160,0.15); color: var(--green); }
+  .tipo-btn.active-saida   { background: rgba(230,57,70,0.15);  color: var(--accent); }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase; color: var(--text3); }
+  input, select {
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Exo 2', sans-serif;
+    font-size: 1rem; padding: 12px 14px; border-radius: 8px;
+    outline: none; transition: border-color 0.2s; width: 100%;
+    -webkit-appearance: none; appearance: none;
+  }
+  input:focus, select:focus { border-color: var(--blue); }
+  select option { background: var(--surface2); }
+
+  .btn {
+    font-family: 'Rajdhani', sans-serif; font-size: 1rem; font-weight: 700;
+    letter-spacing: 1px; padding: 13px 20px; border: none; border-radius: 8px;
+    cursor: pointer; transition: all 0.15s; width: 100%; margin-top: 4px;
+    text-transform: uppercase;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:active { background: var(--accent2); transform: scale(0.98); }
+  .btn-sm { padding: 6px 12px; font-size: 0.75rem; width: auto; margin-top: 0; }
+  .btn-ghost { background: rgba(255,255,255,0.04); color: var(--text3); border: 1px solid var(--border); }
+  .btn-danger { background: rgba(230,57,70,0.12); color: var(--accent); border: 1px solid rgba(230,57,70,0.25); }
+
+  /* ── LISTA LANÇAMENTOS ── */
+  .filter-bar { display: flex; gap: 8px; margin-bottom: 14px; }
+  .filter-bar input, .filter-bar select { font-size: 0.85rem; padding: 9px 12px; }
+
+  .lancamento-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 13px 0; border-bottom: 1px solid rgba(30,45,69,0.5);
+  }
+  .lancamento-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .lanc-icon {
+    width: 36px; height: 36px; border-radius: 8px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 1rem;
+  }
+  .lanc-icon.entrada { background: rgba(6,214,160,0.12); }
+  .lanc-icon.saida   { background: rgba(230,57,70,0.12);  }
+  .lanc-info { flex: 1; min-width: 0; }
+  .lanc-desc { font-size: 0.9rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lanc-meta { font-size: 0.72rem; color: var(--text3); margin-top: 2px; }
+  .lanc-valor { font-family: 'Rajdhani', sans-serif; font-size: 1rem; font-weight: 700; flex-shrink: 0; }
+  .lanc-valor.entrada { color: var(--green); }
+  .lanc-valor.saida   { color: var(--accent); }
+  .lanc-del { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 1.1rem; padding: 6px; flex-shrink: 0; transition: color 0.2s; }
+  .lanc-del:active { color: var(--accent); }
+
+  /* ── CATS CHART ── */
+  .cat-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .cat-name { font-size: 0.78rem; color: var(--text2); width: 110px; flex-shrink: 0; }
+  .cat-bar-wrap { flex: 1; }
+  .cat-bar { height: 8px; border-radius: 4px; background: var(--border); position: relative; overflow: hidden; }
+  .cat-bar-fill { position: absolute; left:0; top:0; bottom:0; border-radius: 4px; transition: width 0.6s ease; }
+  .cat-val { font-size: 0.78rem; font-family: 'Rajdhani', sans-serif; font-weight: 600; width: 80px; text-align: right; flex-shrink: 0; }
+
+  /* ── EMPTY ── */
+  .empty { text-align: center; padding: 32px 16px; color: var(--text3); font-size: 0.88rem; }
+  .empty-icon { font-size: 2rem; margin-bottom: 8px; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(10px);
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 22px; border-radius: 30px; font-size: 0.85rem; z-index: 999;
+    opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 480px) {
+    .summary { grid-template-columns: 1fr 1fr; }
+    .summary .card:last-child { grid-column: 1 / -1; }
+    .card-value { font-size: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- INSTALL BANNER -->
+<div id="installBanner">
+  <div class="banner-inner">
+    <div class="banner-icon">📱</div>
+    <div class="banner-text">
+      <strong>INSTALAR APP</strong>
+      <span>Adicione à tela inicial e use offline</span>
+    </div>
+    <div class="banner-actions">
+      <button class="btn-install" id="btnInstall">Instalar</button>
+      <button class="btn-dismiss" id="btnDismiss">✕</button>
+    </div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div>
+        <div class="logo"><span class="l1">André</span><span class="l2">AI</span></div>
+        <div class="logo-sub">Controle Financeiro</div>
+      </div>
+      <div class="header-right">
+        <div class="month-display" id="monthDisplay"></div>
+        <div class="online-badge" id="onlineBadge">● ONLINE</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- PAGES -->
+<div class="container" style="padding-top:18px;">
+
+  <!-- PAGE: DASHBOARD -->
+  <div class="page active" id="page-dash">
+    <div class="summary">
+      <div class="card receitas">
+        <div class="card-label">Entradas</div>
+        <div class="card-value" id="totalEntradas">R$ 0</div>
+        <div class="progress"><div class="progress-fill" id="progEnt" style="width:0%;background:var(--green)"></div></div>
+      </div>
+      <div class="card despesas">
+        <div class="card-label">Saídas</div>
+        <div class="card-value" id="totalSaidas">R$ 0</div>
+        <div class="progress"><div class="progress-fill" id="progSai" style="width:0%;background:var(--accent)"></div></div>
+      </div>
+      <div class="card saldo">
+        <div class="card-label">Saldo</div>
+        <div class="card-value" id="saldoAtual">R$ 0</div>
+        <div style="font-size:0.65rem;color:var(--text3);margin-top:4px" id="saldoPerc"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">📊 Saídas por Categoria</div>
+      <div id="catChart"><div class="empty"><div class="empty-icon">📊</div>Nenhuma saída ainda</div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">📅 Últimos 7 Dias</div>
+      <div id="ultimos7"><div class="empty"><div class="empty-icon">📅</div>Nenhum dado</div></div>
+    </div>
+  </div>
+
+  <!-- PAGE: LANÇAR -->
+  <div class="page" id="page-lancar">
+    <div class="section">
+      <div class="section-title">⚡ Novo Lançamento</div>
+      <div class="tipo-group">
+        <button class="tipo-btn active-entrada" id="btnEntrada" onclick="setTipo('entrada')">▲ Entrada</button>
+        <button class="tipo-btn" id="btnSaida" onclick="setTipo('saida')">▼ Saída</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Descrição</label>
+          <input type="text" id="descricao" placeholder="Ex: Salário, Conta de luz..." inputmode="text">
+        </div>
+        <div class="form-group">
+          <label>Valor (R$)</label>
+          <input type="number" id="valor" placeholder="0,00" step="0.01" min="0" inputmode="decimal">
+        </div>
+        <div class="form-group">
+          <label>Data</label>
+          <input type="date" id="data">
+        </div>
+        <div class="form-group full">
+          <label>Categoria</label>
+          <select id="categoria"><option value="">Selecionar...</option></select>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="addLancamento()" style="margin-top:14px">+ ADICIONAR</button>
+    </div>
+  </div>
+
+  <!-- PAGE: HISTÓRICO -->
+  <div class="page" id="page-hist">
+    <div class="section">
+      <div class="section-title">📋 Lançamentos</div>
+      <div class="filter-bar">
+        <input type="text" id="busca" placeholder="Buscar..." oninput="renderHist()" style="flex:1">
+        <select id="filtroTipo" onchange="renderHist()" style="width:110px">
+          <option value="">Todos</option>
+          <option value="entrada">Entradas</option>
+          <option value="saida">Saídas</option>
+        </select>
+      </div>
+      <div id="listaHist"></div>
+    </div>
+    <div style="text-align:center; margin-bottom:16px;">
+      <button class="btn btn-sm btn-danger" onclick="limparTudo()">🗑 Limpar Tudo</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-dash" onclick="goPage('dash')">
+    <span class="nav-icon">📊</span>Dashboard
+  </button>
+  <button class="nav-btn" id="nav-lancar" onclick="goPage('lancar')">
+    <span class="nav-icon">➕</span>Lançar
+  </button>
+  <button class="nav-btn" id="nav-hist" onclick="goPage('hist')">
+    <span class="nav-icon">📋</span>Histórico
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+
+// ── DADOS ──
+const CATS_SAIDA   = ['Alimentação','Transporte','Moradia','Saúde','Lazer','Educação','Vestuário','Contas','Outros'];
+const CATS_ENTRADA = ['Salário','Freelance','Vendas','Investimentos','Outros'];
+const CAT_COLORS   = ['#00b4d8','#e63946','#06d6a0','#ffd166','#9b5de5','#f77f00','#4cc9f0','#a8dadc','#457b9d'];
+const CAT_EMOJIS   = {'Alimentação':'🍔','Transporte':'🚗','Moradia':'🏠','Saúde':'❤️','Lazer':'🎮','Educação':'📚','Vestuário':'👕','Contas':'💡','Outros':'📦','Salário':'💰','Freelance':'🔧','Vendas':'🛒','Investimentos':'📈'};
+
+let tipo = 'entrada';
+let lancamentos = JSON.parse(localStorage.getItem('fin_lancamentos') || '[]');
+
+// ── NAVEGAÇÃO ──
+function goPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  if (p === 'dash') render();
+  if (p === 'hist') renderHist();
+}
+
+// ── TIPO ──
+function setTipo(t) {
+  tipo = t;
+  document.getElementById('btnEntrada').className = 'tipo-btn' + (t==='entrada'?' active-entrada':'');
+  document.getElementById('btnSaida').className   = 'tipo-btn' + (t==='saida'  ?' active-saida':'');
+  preencherCats();
+}
+function preencherCats() {
+  const sel  = document.getElementById('categoria');
+  const cats = tipo === 'entrada' ? CATS_ENTRADA : CATS_SAIDA;
+  sel.innerHTML = '<option value="">Selecionar...</option>' + cats.map(c=>`<option>${c}</option>`).join('');
+}
+
+// ── FORMAT ──
+function fmt(v) {
+  return 'R$ ' + Math.abs(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+// ── ADD ──
+function addLancamento() {
+  const desc = document.getElementById('descricao').value.trim();
+  const val  = parseFloat(document.getElementById('valor').value);
+  const cat  = document.getElementById('categoria').value;
+  const data = document.getElementById('data').value;
+  if (!desc || !val || val<=0 || !data) { showToast('⚠️ Preencha todos os campos!'); return; }
+  lancamentos.unshift({ id: Date.now(), desc, valor: val, categoria: cat||'Outros', data, tipo });
+  salvar();
+  document.getElementById('descricao').value = '';
+  document.getElementById('valor').value = '';
+  document.getElementById('categoria').value = '';
+  showToast(tipo==='entrada' ? '✅ Entrada registrada!' : '✅ Saída registrada!');
+}
+
+function remover(id) {
+  lancamentos = lancamentos.filter(l => l.id !== id);
+  salvar(); renderHist();
+}
+
+function salvar() {
+  localStorage.setItem('fin_lancamentos', JSON.stringify(lancamentos));
+  render();
+}
+
+// ── FILTRO MÊS ──
+function lancamentosMes() {
+  const now = new Date();
+  return lancamentos.filter(l => {
+    const d = new Date(l.data+'T00:00:00');
+    return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth();
+  });
+}
+
+// ── RENDER RESUMO ──
+function render() {
+  const lm  = lancamentosMes();
+  const ent = lm.filter(l=>l.tipo==='entrada').reduce((s,l)=>s+l.valor,0);
+  const sai = lm.filter(l=>l.tipo==='saida'  ).reduce((s,l)=>s+l.valor,0);
+  const sal = ent - sai;
+  document.getElementById('totalEntradas').textContent = fmt(ent);
+  document.getElementById('totalSaidas').textContent   = fmt(sai);
+  document.getElementById('saldoAtual').textContent     = fmt(sal);
+  document.getElementById('saldoAtual').style.color     = sal>=0?'var(--blue)':'var(--accent)';
+  const mx = Math.max(ent,sai)||1;
+  document.getElementById('progEnt').style.width = (ent/mx*100)+'%';
+  document.getElementById('progSai').style.width = (sai/mx*100)+'%';
+  const perc = ent>0 ? Math.round(sai/ent*100) : 0;
+  document.getElementById('saldoPerc').textContent = ent>0 ? perc+'% comprometido' : '';
+  renderCats(); renderUltimos7();
+}
+
+// ── RENDER CATS ──
+function renderCats() {
+  const lm = lancamentosMes().filter(l=>l.tipo==='saida');
+  const tot = {};
+  lm.forEach(l => { tot[l.categoria]=(tot[l.categoria]||0)+l.valor; });
+  const sorted = Object.entries(tot).sort((a,b)=>b[1]-a[1]);
+  const el = document.getElementById('catChart');
+  if (!sorted.length) { el.innerHTML='<div class="empty"><div class="empty-icon">📊</div>Nenhuma saída registrada</div>'; return; }
+  const mx = sorted[0][1];
+  el.innerHTML = sorted.map(([cat,val],i)=>`
+    <div class="cat-row">
+      <div class="cat-name">${CAT_EMOJIS[cat]||'📦'} ${cat}</div>
+      <div class="cat-bar-wrap"><div class="cat-bar"><div class="cat-bar-fill" style="width:${val/mx*100}%;background:${CAT_COLORS[i%CAT_COLORS.length]}"></div></div></div>
+      <div class="cat-val" style="color:${CAT_COLORS[i%CAT_COLORS.length]}">${fmt(val)}</div>
+    </div>`).join('');
+}
+
+// ── RENDER 7 DIAS ──
+function renderUltimos7() {
+  const hoje = new Date();
+  const dias = Array.from({length:7},(_,i)=>{ const d=new Date(hoje); d.setDate(d.getDate()-(6-i)); return d; });
+  const dados = dias.map(d=>{
+    const str = d.toISOString().split('T')[0];
+    const ld  = lancamentos.filter(l=>l.data===str);
+    return {
+      dia: d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit'}),
+      ent: ld.filter(l=>l.tipo==='entrada').reduce((s,l)=>s+l.valor,0),
+      sai: ld.filter(l=>l.tipo==='saida'  ).reduce((s,l)=>s+l.valor,0),
+    };
+  });
+  const el = document.getElementById('ultimos7');
+  if (!dados.some(d=>d.ent||d.sai)) { el.innerHTML='<div class="empty"><div class="empty-icon">📅</div>Nenhum lançamento nos últimos 7 dias</div>'; return; }
+  const mx = Math.max(...dados.map(d=>Math.max(d.ent,d.sai)),1);
+  el.innerHTML = dados.map(d=>`
+    <div class="cat-row" style="align-items:center">
+      <div class="cat-name" style="font-size:0.72rem">${d.dia}</div>
+      <div class="cat-bar-wrap" style="display:flex;flex-direction:column;gap:3px">
+        <div class="cat-bar"><div class="cat-bar-fill" style="width:${d.ent/mx*100}%;background:var(--green)"></div></div>
+        <div class="cat-bar"><div class="cat-bar-fill" style="width:${d.sai/mx*100}%;background:var(--accent)"></div></div>
+      </div>
+      <div style="font-size:0.68rem;text-align:right;width:75px;line-height:1.7">
+        <div style="color:var(--green)">${d.ent?fmt(d.ent):'-'}</div>
+        <div style="color:var(--accent)">${d.sai?fmt(d.sai):'-'}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── RENDER HIST ──
+function renderHist() {
+  const busca = document.getElementById('busca').value.toLowerCase();
+  const ft    = document.getElementById('filtroTipo').value;
+  let dados = lancamentos.filter(l=>
+    (!ft || l.tipo===ft) &&
+    (!busca || l.desc.toLowerCase().includes(busca) || l.categoria.toLowerCase().includes(busca))
+  );
+  const el = document.getElementById('listaHist');
+  if (!dados.length) { el.innerHTML='<div class="empty"><div class="empty-icon">📋</div>Nenhum lançamento encontrado</div>'; return; }
+  el.innerHTML = dados.map(l=>{
+    const d = new Date(l.data+'T00:00:00');
+    const df = d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+    const ico = CAT_EMOJIS[l.categoria]||'📦';
+    return `<div class="lancamento-item">
+      <div class="lanc-icon ${l.tipo}">${ico}</div>
+      <div class="lanc-info">
+        <div class="lanc-desc">${l.desc}</div>
+        <div class="lanc-meta">${l.categoria} · ${df}</div>
+      </div>
+      <div class="lanc-valor ${l.tipo}">${l.tipo==='entrada'?'+':'-'}${fmt(l.valor)}</div>
+      <button class="lanc-del" onclick="remover(${l.id})">🗑</button>
+    </div>`;
+  }).join('');
+}
+
+function limparTudo() {
+  if (confirm('Apagar todos os lançamentos? Não pode ser desfeito.')) {
+    lancamentos=[];salvar();renderHist();showToast('🗑 Tudo removido');
+  }
+}
+
+function showToast(msg) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+// ── PWA INSTALL ──
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!localStorage.getItem('pwa_dismissed')) {
+    document.getElementById('installBanner').style.display = 'block';
+  }
+});
+document.getElementById('btnInstall').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('installBanner').style.display = 'none';
+  if (outcome==='accepted') showToast('✅ App instalado com sucesso!');
+});
+document.getElementById('btnDismiss').addEventListener('click', () => {
+  document.getElementById('installBanner').style.display = 'none';
+  localStorage.setItem('pwa_dismissed','1');
+});
+
+// ── ONLINE/OFFLINE ──
+function updateOnline() {
+  const el = document.getElementById('onlineBadge');
+  el.textContent = navigator.onLine ? '● ONLINE' : '○ OFFLINE';
+  el.style.color = navigator.onLine ? 'var(--green)' : 'var(--yellow)';
+}
+window.addEventListener('online',  updateOnline);
+window.addEventListener('offline', updateOnline);
+updateOnline();
+
+// ── INIT ──
+const now = new Date();
+document.getElementById('data').value = now.toISOString().split('T')[0];
+document.getElementById('monthDisplay').textContent = now.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).toUpperCase();
+preencherCats();
+
+// Dados de exemplo se vazio
+if (!lancamentos.length) {
+  const mk = o => { const d=new Date(now); d.setDate(d.getDate()-o); return d.toISOString().split('T')[0]; };
+  lancamentos = [
+    {id:1,desc:'Salário',valor:4500,categoria:'Salário',data:mk(15),tipo:'entrada'},
+    {id:2,desc:'Aluguel',valor:1200,categoria:'Moradia',data:mk(10),tipo:'saida'},
+    {id:3,desc:'Supermercado',valor:380,categoria:'Alimentação',data:mk(5),tipo:'saida'},
+    {id:4,desc:'Combustível',valor:180,categoria:'Transporte',data:mk(3),tipo:'saida'},
+    {id:5,desc:'Conta de Luz',valor:95,categoria:'Contas',data:mk(2),tipo:'saida'},
+    {id:6,desc:'Freelance Elétrica',valor:800,categoria:'Freelance',data:mk(1),tipo:'entrada'},
+    {id:7,desc:'Restaurante',valor:65,categoria:'Alimentação',data:mk(0),tipo:'saida'},
+  ];
+  salvar();
+} else {
+  render();
+}
+</script>
+</body>
+</html>
